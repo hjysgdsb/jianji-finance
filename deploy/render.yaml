@@ -1,0 +1,31 @@
+# ============================================================
+# Render Blueprint（免费 PaaS 部署）
+# 使用方法：把仓库推送到 GitHub → Render 控制台 New → Blueprint → 选择本仓库，即可自动创建服务。
+# 说明：SQLite 数据文件位于 server/data/finance.db，Render 免费实例磁盘为临时文件系统，
+#       服务休眠重启或重新部署后数据会重置；课程演示足够用，若需持久化请挂载 Disk 并把
+#       DB_FILE 改为磁盘挂载路径（例如 /var/data/finance.db）。
+# ============================================================
+services:
+  - type: web
+    name: jianji-finance
+    runtime: node
+    plan: free
+    region: singapore
+    # 安装前后端依赖 → 构建前端 → 启动后端（后端自动托管 web/dist，单服务上线）
+    # 注意：Render 构建阶段已在环境中注入 NODE_ENV=production，npm 默认会跳过 devDependencies，
+    # 而 vite 属于 web 的 devDependencies，所以这里显式 --include=dev
+    buildCommand: npm install --prefix server --include=dev && npm install --prefix web --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true        # 由 Render 自动生成随机密钥
+      - key: JWT_EXPIRES_IN
+        value: 7d
+      - key: DB_FILE
+        value: ./data/finance.db
+      - key: CORS_ORIGIN
+        value: "*"
+    # 演示数据初始化：部署完成后在 Render 控制台 Shell 中执行 `npm run seed`

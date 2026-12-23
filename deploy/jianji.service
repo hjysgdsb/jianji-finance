@@ -1,0 +1,43 @@
+# 简记 · systemd 服务单元（手动部署用；一键脚本 deploy/aliyun-deploy.sh 会自动生成同名文件）
+#
+# 手动部署步骤（云服务器 / 阿里云 ECS）：
+#   sudo useradd -r -M -d /opt/jianji -s /sbin/nologin jianji
+#   sudo mkdir -p /opt/jianji && sudo rsync -a --exclude node_modules --exclude web/dist --exclude server/data ./ /opt/jianji/
+#   cd /opt/jianji && sudo npm run install:all && sudo npm run build && sudo npm run seed
+#   sudo cp server/.env.example server/.env   # 编辑：NODE_ENV=production、JWT_SECRET=<随机长串>
+#   sudo chown -R jianji:jianji /opt/jianji
+#   sudo cp deploy/jianji.service /etc/systemd/system/jianji.service
+#   sudo systemctl daemon-reload && sudo systemctl enable --now jianji
+#   sudo systemctl status jianji
+#   sudo journalctl -u jianji -f        # 查看日志
+#
+# 假设项目部署在 /opt/jianji，Node 22/24 位于 /usr/local/bin/node（如 /usr/local/bin/node 或 /usr/bin/node）（用 `which node` 确认，不一致请改 ExecStart）
+
+[Unit]
+Description=Jianji Personal Finance Tracker (Express + SQLite)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=jianji
+Group=jianji
+WorkingDirectory=/opt/jianji/server
+# 读取 server/.env（含 NODE_ENV / JWT_SECRET 等）
+EnvironmentFile=/opt/jianji/server/.env
+ExecStart=/usr/local/bin/node src/index.js
+Restart=on-failure
+RestartSec=3
+# 优雅退出：SIGTERM 后后端会先停止接收新请求
+KillSignal=SIGTERM
+TimeoutStopSec=10
+
+# 基础加固
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+# 数据库目录需要可写
+ReadWritePaths=/opt/jianji/server/data
+
+[Install]
+WantedBy=multi-user.target

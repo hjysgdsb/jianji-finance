@@ -1,0 +1,12 @@
+# 构建 Docker 镜像时不送入上下文的文件
+**/node_modules
+web/dist
+server/data
+.git
+.gitignore
+docs
+*.log
+.env
+**/.env
+**/.env.local
+**/.env.production
